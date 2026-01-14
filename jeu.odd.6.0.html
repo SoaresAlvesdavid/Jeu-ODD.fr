@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Jeu ODD – Mission Transition</title>
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+    .game-container { display: flex; gap: 20px; max-width: 1100px; width: 100%; justify-content: center; }
+    .panel { background: #020617; border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 4px 6px rgba(0,0,0,0.3); border: 1px solid #1e293b; }
+    #game-canvas { border: 4px solid #334155; border-radius: 12px; background: #000; image-rendering: pixelated; width: 400px; height: 400px; }
+    
+    /* Zone Industrielle */
+    .ia-zone { display: flex; align-items: center; background: #1e293b; border-radius: 12px; padding: 15px; margin-top: 10px; border: 2px solid #ef4444; height: 110px; width: 370px; }
+    .ia-portrait { width: 90px; height: 90px; image-rendering: pixelated; border-radius: 8px; flex-shrink: 0; border: 1px solid #334155; }
+    .ia-text-container { margin-left: 15px; display: flex; flex-direction: column; justify-content: center; }
+    .ia-speech { color: #fff; font-style: italic; font-size: 13px; margin-bottom: 5px; line-height: 1.2; }
+    .ia-action-desc { color: #fca5a5; font-size: 11px; font-weight: bold; text-transform: uppercase; }
+
+    /* Manuel d'instruction réécrit */
+    .rules-container { width: 100%; max-width: 870px; margin-bottom: 15px; }
+    details summary { cursor: pointer; padding: 12px; background: #1e293b; border-radius: 8px; font-weight: bold; list-style: none; text-align: center; border: 1px solid #334155; color: #22c55e; }
+    .rules-content { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 15px; font-size: 0.85em; line-height: 1.4; }
+    .rules-content h4 { margin: 0 0 10px 0; border-bottom: 1px solid #334155; padding-bottom: 5px; }
+    .rules-content p { margin: 5px 0; }
+
+    /* Contrôles Volume */
+    .volume-controls { display: flex; gap: 20px; font-size: 12px; margin-top: 10px; background: #1e293b; padding: 10px; border-radius: 8px; }
+    .vol-unit { display: flex; flex-direction: column; gap: 5px; }
+
+    .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .card { background: #1e293b; border: 1px solid #334155; padding: 12px; border-radius: 8px; cursor: pointer; transition: 0.2s; }
+    .card:hover { background: #334155; transform: translateY(-2px); }
+    .card h4 { margin: 0 0 5px 0; color: #22c55e; font-size: 14px; }
+    .card p { margin: 0; font-size: 10px; opacity: 0.8; }
+    
+    .bar-container { background: #334155; height: 12px; border-radius: 6px; margin: 8px 0; overflow: hidden; }
+    .bar { height: 100%; width: 50%; background: #22c55e; transition: width 0.5s; }
+    button { padding: 15px 30px; background: #22c55e; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; color: #020617; }
+  </style>
+</head>
+<body>
+
+<div id="menu" class="panel">
+  <h1>🌍 Mission Transition</h1>
+  <p>L'avenir de la planète est entre vos mains.</p>
+  <button onclick="startGame()">▶ Commencer la partie</button>
+</div>
+
+<div id="game" style="display:none; width: 100%; max-width: 1100px;">
+  <div class="rules-container">
+    <details>
+      <summary>📖 MANUEL DE STRATÉGIE (Cliquer pour ouvrir)</summary>
+      <div class="panel rules-content">
+        <div>
+          <h4 style="color: #22c55e;">🎯 OBJECTIFS</h4>
+          <p><strong>Victoire :</strong> Atteindre 100% d'énergie durable.</p>
+          <p><strong>Défaite :</strong> Atteindre 100% de CO₂.</p>
+          
+          <h4 style="color: #22c55e; margin-top:15px;">🏛️ ACTIONS DE L'ÉTAT</h4>
+          <p><strong>• Levée de fonds :</strong> Budget varie selon le soutien populaire (Pour: 1M / Neutre: 500K / Contre: 250K).</p>
+          <p><strong>• Sources Renouvelables :</strong> +2% d'énergie propre (Coût: 500K).</p>
+          <p><strong>• Forêt :</strong> -3% CO₂ par tour (Coût: 250K).</p>
+          <p><strong>• Sensibilisation :</strong> +1 niveau de soutien populaire (Coût: 100K).</p>
+        </div>
+        <div>
+          <h4 style="color: #ef4444;">🏭 ACTIONS DES INDUSTRIELS</h4>
+          <p><strong>• Usine :</strong> +250K/tour de revenus pour l'IA et +2% CO₂ par tour (Coût: 500K).</p>
+          <p><strong>• Lobbying :</strong> Réduit le soutien populaire d'un niveau (Coût: 300K).</p>
+          <p><strong>• Production :</strong> Augmente les revenus IA par tour de 100K (Coût: 50K).</p>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <div class="game-container">
+    <div>
+      <canvas id="game-canvas" width="400" height="400"></canvas>
+      <div class="ia-zone">
+        <img src="Industriel men.png" class="ia-portrait" alt="Industriel">
+        <div class="ia-text-container">
+          <div class="ia-speech" id="ia-speech">"Voyons si vous pouvez m'arrêter..."</div>
+          <div class="ia-action-desc" id="ia-desc">(L'IA attend son tour)</div>
+        </div>
+      </div>
+      
+      <div class="volume-controls">
+        <div class="vol-unit">
+          <label>🎵 Musique</label>
+          <input type="range" id="musVol" min="0" max="1" step="0.1" value="0.3" oninput="updateVolume()">
+        </div>
+        <div class="vol-unit">
+          <label>🔊 Bruitages</label>
+          <input type="range" id="sfxVol" min="0" max="1" step="0.1" value="0.6" oninput="updateVolume()">
+        </div>
+      </div>
+    </div>
+
+    <div style="width: 450px;">
+      <div class="panel">
+        <h3>Statistiques</h3>
+        🌱 Durable : <strong><span id="clean">20</span>%</strong> | 🌫️ CO₂ : <strong><span id="co2">50</span>%</strong>
+        <div class="bar-container"><div id="co2Bar" class="bar"></div></div>
+        💰 Budget État : <strong><span id="money">1000</span>K</strong> | 🏭 Budget IA : <strong><span id="iaMoney">1500</span>K</strong><br>
+        👥 Opinion : <strong id="support-container"><span id="support">Neutre</span></strong>
+      </div>
+
+      <div class="panel">
+        <div class="cards">
+          <div class="card" onclick="leverFonds()"><h4>💰 Levée fonds</h4><p>Budget selon opinion</p></div>
+          <div class="card" onclick="sensibilisation()"><h4>📣 Sensibiliser</h4><p>Opinion +1 (100K)</p></div>
+          <div class="card" onclick="construireRenouvelable()"><h4>⚡ Renouvelable</h4><p>+2% Durable (500K)</p></div>
+          <div class="card" onclick="planterForet()"><h4>🌳 Forêt</h4><p>-3% CO₂ / tour (250K)</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const canvas = document.getElementById('game-canvas');
+  const ctx = canvas.getContext('2d');
+  
+  let clean = 20, co2 = 50, money = 1000, support = 0; 
+  let iaMoney = 1500, iaRevenuePerTurn = 0, iaCO2PerTurn = 0;
+  let forestCount = 0, buildings = []; 
+  let lastSfx = null;
+
+  const imgFiles = { map: '124bit maps.png', Usine: 'Usine.png', Renouvelable: 'Renouvelable.png', Foret: 'Foret.png' };
+  const images = {};
+  Object.keys(imgFiles).forEach(key => { images[key] = new Image(); images[key].src = imgFiles[key]; });
+
+  const sounds = {
+    bgm: new Audio('musique.mp3'),
+    money: new Audio('argent.mp3'),
+    buildGreen: new Audio('construction_vert.mp3'),
+    forest: new Audio('foret.mp3'),
+    happy: new Audio('foule_heureuse.mp3'),
+    factory: new Audio('usine.mp3'),
+    boo: new Audio('huer.mp3')
+  };
+  sounds.bgm.loop = true;
+
+  function updateVolume() {
+    sounds.bgm.volume = document.getElementById('musVol').value;
+    const sfxLevel = document.getElementById('sfxVol').value;
+    for (let s in sounds) {
+      if (s !== 'bgm') sounds[s].volume = sfxLevel;
+    }
+  }
+
+  function playSfx(name) {
+    if (lastSfx) { lastSfx.pause(); lastSfx.currentTime = 0; }
+    const s = sounds[name];
+    if(s) { 
+        s.play().catch(e => {}); 
+        lastSfx = s;
+    }
+  }
+
+  const dialoguesIA = {
+    usine: { text: ["L'argent n'a pas d'odeur, mais mes usines oui !", "Le progrès passe par la fumée."], desc: "(Action : Usine. +250K/t, +2% CO2/t)" },
+    lobbying: { text: ["Vos lois vertes ne passeront pas.", "J'ai acheté l'opinion publique."], desc: "(Action : Lobbying. Soutien -1)" },
+    production: { text: ["On accélère ! Le profit n'attend pas."], desc: "(Action : Production. +100K/t)" }
+  };
+
+  function startGame() {
+    document.getElementById('menu').style.display = 'none';
+    document.getElementById('game').style.display = 'block';
+    updateVolume();
+    sounds.bgm.play().catch(() => {});
+    render();
+    updateUI();
+  }
+
+  function leverFonds() {
+    let gain = (support === 1) ? 1000 : (support === 0) ? 500 : 250;
+    money += gain;
+    playSfx('money');
+    prepareTurn();
+  }
+
+  function sensibilisation() {
+    if (money >= 100) { money -= 100; support = Math.min(1, support + 1); playSfx('happy'); prepareTurn(); }
+    else alert("Fonds insuffisants");
+  }
+
+  function construireRenouvelable() {
+    if (money >= 500) { money -= 500; clean += 2; addBuilding('Renouvelable'); playSfx('buildGreen'); prepareTurn(); }
+    else alert("Fonds insuffisants");
+  }
+
+  function planterForet() {
+    if (money >= 250) { money -= 250; forestCount++; addBuilding('Foret'); playSfx('forest'); prepareTurn(); }
+    else alert("Fonds insuffisants");
+  }
+
+  function prepareTurn() {
+    co2 -= (forestCount * 3);
+    iaMoney += iaRevenuePerTurn;
+    co2 += iaCO2PerTurn;
+    document.getElementById('ia-speech').innerText = "...";
+    document.getElementById('ia-desc').innerText = "L'IA réfléchit...";
+    updateUI();
+    setTimeout(iaTurn, 2000);
+  }
+
+  function iaTurn() {
+    const r = Math.random();
+    if (r < 0.4 && iaMoney >= 500) {
+      iaMoney -= 500; iaRevenuePerTurn += 250; iaCO2PerTurn += 2;
+      addBuilding('Usine'); setIA('usine'); playSfx('factory');
+    } else if (r < 0.7 && iaMoney >= 300) {
+      iaMoney -= 300; support = Math.max(-1, support - 1);
+      setIA('lobbying'); playSfx('boo');
+    } else if (iaMoney >= 50) {
+      iaMoney -= 50; iaRevenuePerTurn += 100;
+      setIA('production'); playSfx('money');
+    }
+    checkEnd();
+    render();
+  }
+
+  function setIA(type) {
+    const d = dialoguesIA[type];
+    document.getElementById('ia-speech').innerText = `"${d.text[Math.floor(Math.random()*d.text.length)]}"`;
+    document.getElementById('ia-desc').innerText = d.desc;
+  }
+
+  function checkEnd() {
+    if (co2 >= 100) { alert("DÉFAITE : La pollution a gagné !"); location.reload(); }
+    if (clean >= 100) { alert("VICTOIRE : Transition réussie !"); location.reload(); }
+  }
+
+  function addBuilding(type) {
+    buildings.push({ x: 140 + Math.random()*120, y: 140 + Math.random()*120, type: type });
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, 400, 400);
+    if (images.map.complete) ctx.drawImage(images.map, 0, 0, 400, 400);
+    buildings.forEach(b => {
+      if (images[b.type].complete) ctx.drawImage(images[b.type], b.x, b.y, 40, 40);
+    });
+    updateUI();
+  }
+
+  function updateUI() {
+    document.getElementById('clean').innerText = clean;
+    document.getElementById('co2').innerText = Math.max(0, co2);
+    document.getElementById('money').innerText = money;
+    document.getElementById('iaMoney').innerText = iaMoney;
+    const s = document.getElementById('support');
+    if(support === 1) { s.innerText = "Pour"; s.style.color = "#22c55e"; }
+    else if(support === -1) { s.innerText = "Contre"; s.style.color = "#ef4444"; }
+    else { s.innerText = "Neutre"; s.style.color = "#f97316"; }
+    document.getElementById('co2Bar').style.width = Math.min(100, co2) + '%';
+  }
+</script>
+</body>
+</html>
